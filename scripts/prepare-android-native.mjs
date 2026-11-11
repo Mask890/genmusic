@@ -49,6 +49,7 @@ public class MainActivity extends BridgeActivity {
             v.setPadding(b.left, b.top, b.right, b.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
+         ViewCompat.requestApplyInsets(content);
     }
 }
 `);

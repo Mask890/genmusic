@@ -127,6 +127,19 @@
 
 .site-container { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
 .site-header { background: var(--background); }
+.player-frame {
+  min-height: calc(100dvh - var(--player-top-offset, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+}
+.player-demo { --player-top-offset: 48px; }
+.player-dialog {
+  width: min(448px, calc(100% - 32px));
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 64px);
+  overflow-y: auto;
+  border-radius: 8px;
+}
 .pebble-hero { height: min(680px, calc(100svh - 155px)); min-height: 530px; }
 .hero-shade { background: var(--hero-shade); }
 .hero-title { font-size: 100px; line-height: 1; }

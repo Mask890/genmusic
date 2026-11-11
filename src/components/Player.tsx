@@ -5,6 +5,8 @@ import {
   getAllTracks,
   putTrack,
   requestPersistentStorage,
+  getPlayerSettings,
+  putPlayerSettings,
 } from "@/lib/track-store";
 import {
   Play,
@@ -16,9 +18,14 @@ import {
   Repeat1,
   Plus,
   Music2,
-  X,
   ListMusic,
+  SlidersHorizontal,
 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { PlayerLibrary } from "@/components/PlayerLibrary";
+import { PlayerEqualizer } from "@/components/PlayerEqualizer";
+import { DEFAULT_SETTINGS, EQ_BANDS, eqHeadroom, playlistQueue, type PlayerSettings } from "@/lib/player-settings";
 
 type RepeatMode = "off" | "all" | "one";
 type VizMode =
@@ -81,6 +88,13 @@ export function Player() {
   const [repeat, setRepeat] = useState<RepeatMode>("off");
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [levels, setLevels] = useState<number[]>(() => Array(24).fill(0));
+  const [settings, setSettings] = useState<PlayerSettings>(DEFAULT_SETTINGS);
+  const [settingsReady, setSettingsReady] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const [selectedPlaylist, setSelectedPlaylist] = useState("all");
+  const [eqOpen, setEqOpen] = useState(false);
+  const filtersRef = useRef<BiquadFilterNode[]>([]);
+  const headroomRef = useRef<GainNode | null>(null);
   const [vizMode, setVizMode] = useState<VizMode>("plasma");
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -91,6 +105,30 @@ export function Player() {
   const rafRef = useRef<number | null>(null);
 
   const track = tracks[current];
+  const playlist = settings.playlists.find((p) => p.id === selectedPlaylist);
+  const queue = playlistQueue(tracks, playlist);
+  const updateSettings = (next: PlayerSettings) => { setSettings(next); };
+
+  useEffect(() => {
+    let cancelled = false;
+    getPlayerSettings().then((saved) => { if (!cancelled && saved) setSettings(saved); })
+      .catch(() => { if (!cancelled) setSettingsError("Saved playlists and equalizer settings could not be loaded."); })
+      .finally(() => { if (!cancelled) setSettingsReady(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!settingsReady) return;
+    putPlayerSettings(settings).then(() => setSettingsError(""))
+      .catch(() => setSettingsError("Changes could not be saved on this device."));
+  }, [settings, settingsReady]);
+
+  useEffect(() => {
+    const ctx = audioCtxRef.current;
+    if (!ctx) return;
+    filtersRef.current.forEach((filter, i) => filter.gain.setTargetAtTime(settings.eqEnabled ? settings.eqGains[i] : 0, ctx.currentTime, 0.03));
+    headroomRef.current?.gain.setTargetAtTime(eqHeadroom(settings.eqEnabled, settings.eqGains), ctx.currentTime, 0.03);
+  }, [settings.eqEnabled, settings.eqGains]);
 
   // Load persisted tracks from IndexedDB on mount
   useEffect(() => {
@@ -176,7 +214,22 @@ export function Player() {
       analyser.fftSize = 1024;
       analyser.smoothingTimeConstant = 0.82;
       const src = ctx.createMediaElementSource(audioRef.current);
-      src.connect(analyser);
+      const headroom = ctx.createGain();
+      headroom.gain.value = eqHeadroom(settings.eqEnabled, settings.eqGains);
+      headroomRef.current = headroom;
+      src.connect(headroom);
+      let previous: AudioNode = headroom;
+      filtersRef.current = EQ_BANDS.map((frequency, i) => {
+        const filter = ctx.createBiquadFilter();
+        filter.type = i === 0 ? "lowshelf" : i === EQ_BANDS.length - 1 ? "highshelf" : "peaking";
+        filter.frequency.value = frequency;
+        filter.Q.value = 1;
+        filter.gain.value = settings.eqEnabled ? settings.eqGains[i] : 0;
+        previous.connect(filter);
+        previous = filter;
+        return filter;
+      });
+      previous.connect(analyser);
       analyser.connect(ctx.destination);
       audioCtxRef.current = ctx;
       analyserRef.current = analyser;
@@ -262,24 +315,24 @@ export function Player() {
   };
 
   const nextTrack = () => {
-    if (!tracks.length) return;
-    setCurrent((c) => {
-      if (shuffle) {
-        if (tracks.length === 1) return 0;
-        let n = c;
-        while (n === c) n = Math.floor(Math.random() * tracks.length);
-        return n;
-      }
-      return (c + 1) % tracks.length;
-    });
+    if (!queue.length) return;
+    const index = queue.findIndex((t) => t.id === track?.id);
+    let next = (index + 1) % queue.length;
+    if (shuffle && queue.length > 1) {
+      const choices = queue.map((_, i) => i).filter((i) => i !== index);
+      next = choices[Math.floor(Math.random() * choices.length)];
+    }
+    setCurrent(tracks.findIndex((t) => t.id === queue[next].id));
   };
   const prevTrack = () => {
-    if (!tracks.length) return;
+    if (!queue.length) return;
     if (audioRef.current && audioRef.current.currentTime > 3) {
       audioRef.current.currentTime = 0;
       return;
     }
-    setCurrent((c) => (c - 1 + tracks.length) % tracks.length);
+    const index = queue.findIndex((t) => t.id === track?.id);
+    const previous = queue[(index - 1 + queue.length) % queue.length];
+    setCurrent(tracks.findIndex((t) => t.id === previous.id));
   };
 
   // when track changes, autoplay if we were playing
@@ -332,7 +385,7 @@ export function Player() {
       );
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [track?.id]);
+  }, [track?.id, playing, queue, settings.eqEnabled, settings.eqGains, shuffle]);
 
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
@@ -347,6 +400,7 @@ export function Player() {
   };
 
   const removeTrack = (id: string) => {
+    setSettings((prev) => ({ ...prev, playlists: prev.playlists.map((p) => ({ ...p, trackIds: p.trackIds.filter((trackId) => trackId !== id) })) }));
     dbDelete(id).catch((err) => console.warn("Failed to delete track", err));
     setTracks((prev) => {
       const idx = prev.findIndex((t) => t.id === id);
@@ -371,7 +425,7 @@ export function Player() {
   }, [levels]);
 
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-hidden bg-background text-foreground">
+    <div className="player-frame relative mx-auto flex w-full max-w-md flex-col overflow-hidden bg-background text-foreground">
       <audio
         ref={audioRef}
         onTimeUpdate={(e) => {
@@ -384,7 +438,7 @@ export function Player() {
           if (repeat === "one" && audioRef.current) {
             audioRef.current.currentTime = 0;
             audioRef.current.play();
-          } else if (repeat === "off" && current === tracks.length - 1) {
+          } else if (repeat === "off" && track?.id === queue.at(-1)?.id) {
             setPlaying(false);
           } else {
             nextTrack();
@@ -406,23 +460,22 @@ export function Player() {
 
       {/* Top nav */}
       <nav className="relative z-20 flex items-center justify-between px-6 pt-6 pb-2">
-        <button
+        <Button variant="ghost"
           onClick={() => fileInputRef.current?.click()}
           aria-label="Add music"
-          className="glass flex size-10 items-center justify-center rounded-full transition hover:bg-white/10"
+          className="glass flex size-10 items-center justify-center rounded-full transition hover:bg-foreground/10"
         >
           <Plus className="size-4" />
-        </button>
-        <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-          Now Playing
-        </span>
-        <button
+        </Button>
+        <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Now Playing</span>
+        <Button variant="ghost" size="icon" onClick={() => setEqOpen(true)} disabled={!settingsReady} aria-label="Open equalizer" title="Equalizer" className={settings.eqEnabled ? "text-accent" : "text-muted-foreground"}><SlidersHorizontal /></Button>
+        <Button variant="ghost"
           onClick={() => setLibraryOpen(true)}
           aria-label="Open library"
-          className="glass flex size-10 items-center justify-center rounded-full transition hover:bg-white/10"
+          className="glass flex size-10 items-center justify-center rounded-full transition hover:bg-foreground/10"
         >
           <ListMusic className="size-4" />
-        </button>
+        </Button>
       </nav>
 
       <input
@@ -438,10 +491,10 @@ export function Player() {
       />
 
       {/* Hero */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-8">
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-8 py-6">
         <div className="animate-float relative">
           <div className="animate-pulse-ring absolute -inset-4 rounded-[60px] bg-primary/20 blur-xl" />
-          <div className="relative grid size-56 place-items-center overflow-hidden rounded-[48px] bg-surface shadow-2xl ring-1 ring-white/10">
+          <div className="relative grid size-56 place-items-center overflow-hidden rounded-[48px] bg-surface shadow-2xl ring-1 ring-border">
             {/* Live visualizer canvas replaces the placeholder art */}
             <Visualizer analyserRef={analyserRef} playing={playing} mode={vizMode} />
             {!track && (
@@ -454,7 +507,7 @@ export function Player() {
                 </div>
               </div>
             )}
-            <button
+            <Button variant="ghost"
               onClick={() =>
                 setVizMode(
                   (m) => VIZ_MODES[(VIZ_MODES.indexOf(m) + 1) % VIZ_MODES.length],
@@ -464,7 +517,7 @@ export function Player() {
               className="glass absolute bottom-2 right-2 rounded-full px-2.5 py-1 font-mono text-[9px] uppercase tracking-widest text-foreground/80 transition hover:text-foreground"
             >
               {VIZ_LABELS[vizMode]}
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -480,7 +533,7 @@ export function Player() {
       </div>
 
       {/* Controls */}
-      <div className="animate-slide-up relative z-20 space-y-6 px-8 pb-28 [animation-delay:240ms]">
+      <div className="animate-slide-up relative z-20 space-y-6 px-8 pb-6 [animation-delay:240ms]">
         <div className="space-y-2">
           <div className="relative">
             <input
@@ -492,7 +545,7 @@ export function Player() {
               onChange={seek}
               disabled={!track}
               aria-label="Seek"
-              className="track-slider h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/10 disabled:cursor-not-allowed"
+              className="track-slider h-1.5 w-full cursor-pointer appearance-none rounded-full bg-foreground/10 disabled:cursor-not-allowed"
               style={{
                 background: `linear-gradient(to right, var(--primary) 0%, var(--accent) ${progress}%, rgba(255,255,255,0.08) ${progress}%)`,
               }}
@@ -505,7 +558,7 @@ export function Player() {
         </div>
 
         <div className="flex items-center justify-between">
-          <button
+          <Button variant="ghost"
             onClick={() => setShuffle((s) => !s)}
             aria-label="Shuffle"
             className={`grid size-9 place-items-center rounded-full transition ${
@@ -513,17 +566,17 @@ export function Player() {
             }`}
           >
             <Shuffle className="size-4" />
-          </button>
+          </Button>
           <div className="flex items-center gap-6">
-            <button
+            <Button variant="ghost"
               onClick={prevTrack}
               disabled={!tracks.length}
               aria-label="Previous"
               className="grid size-10 place-items-center text-foreground/90 transition hover:text-foreground disabled:opacity-30"
             >
               <SkipBack className="size-5 fill-current" />
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost"
               onClick={togglePlay}
               disabled={!track}
               aria-label={playing ? "Pause" : "Play"}
@@ -534,17 +587,17 @@ export function Player() {
               ) : (
                 <Play className="size-6 translate-x-0.5 fill-current" />
               )}
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost"
               onClick={nextTrack}
               disabled={!tracks.length}
               aria-label="Next"
               className="grid size-10 place-items-center text-foreground/90 transition hover:text-foreground disabled:opacity-30"
             >
               <SkipForward className="size-5 fill-current" />
-            </button>
+            </Button>
           </div>
-          <button
+          <Button variant="ghost"
             onClick={() =>
               setRepeat((r) => (r === "off" ? "all" : r === "all" ? "one" : "off"))
             }
@@ -555,17 +608,17 @@ export function Player() {
             }`}
           >
             {repeat === "one" ? <Repeat1 className="size-4" /> : <Repeat className="size-4" />}
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Library sheet peek */}
-      <button
+      <Button variant="ghost"
         onClick={() => setLibraryOpen(true)}
-        className="glass absolute inset-x-0 bottom-0 z-30 flex items-center justify-between rounded-t-[32px] px-6 py-4 text-left transition hover:pb-5"
+        className="glass relative z-30 flex h-auto w-full shrink-0 items-center justify-between rounded-t-[32px] px-6 py-4 text-left"
       >
         <div className="flex min-w-0 items-center gap-3">
-          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/5">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-foreground/5">
             <Music2 className="size-4 text-muted-foreground" />
           </div>
           <div className="min-w-0">
@@ -591,30 +644,26 @@ export function Player() {
             />
           ))}
         </div>
-      </button>
+      </Button>
 
-      {/* Library sheet */}
-      {libraryOpen && (
-        <LibrarySheet
-          tracks={tracks}
-          current={current}
-          onClose={() => setLibraryOpen(false)}
-          onPick={(i) => {
-            setCurrent(i);
-            setPlaying(true);
-            setLibraryOpen(false);
-            setTimeout(() => {
-              ensureAnalyser();
-              audioRef.current?.play().catch(() => setPlaying(false));
-            }, 0);
-          }}
-          onAdd={() => fileInputRef.current?.click()}
-          onRemove={removeTrack}
-        />
-      )}
+      <PlayerLibrary open={libraryOpen} onClose={() => setLibraryOpen(false)}
+        tracks={tracks} currentId={track?.id} playlists={settings.playlists}
+        selectedId={selectedPlaylist} onSelect={setSelectedPlaylist}
+        onChange={(playlists) => updateSettings({ ...settings, playlists })}
+        error={settingsError}
+        onPick={(id) => {
+          const index = tracks.findIndex((t) => t.id === id);
+          if (index < 0) return;
+          ensureAnalyser();
+          setCurrent(index); setPlaying(true); setLibraryOpen(false);
+          if (index === current) audioRef.current?.play().catch(() => setPlaying(false));
+        }}
+        onAdd={() => fileInputRef.current?.click()} onRemove={removeTrack} />
+      <PlayerEqualizer open={eqOpen} onClose={() => setEqOpen(false)} enabled={settings.eqEnabled} gains={settings.eqGains}
+        onChange={(eqEnabled, eqGains) => updateSettings({ ...settings, eqEnabled, eqGains })} />
 
       {/* Vignette */}
-      <div className="pointer-events-none absolute inset-0 z-40 rounded-[40px] ring-1 ring-inset ring-white/5" />
+      <div className="pointer-events-none absolute inset-0 z-40 rounded-[40px] ring-1 ring-inset ring-border" />
     </div>
   );
 }
@@ -953,95 +1002,3 @@ function Visualizer({
 
 
 
-
-function LibrarySheet({
-  tracks,
-  current,
-  onClose,
-  onPick,
-  onAdd,
-  onRemove,
-}: {
-  tracks: Track[];
-  current: number;
-  onClose: () => void;
-  onPick: (i: number) => void;
-  onAdd: () => void;
-  onRemove: (id: string) => void;
-}) {
-  return (
-    <div className="absolute inset-0 z-50 flex items-end bg-background/60 backdrop-blur-sm">
-      <div className="animate-slide-up glass flex max-h-[85%] w-full flex-col rounded-t-[32px] p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold tracking-tight">Library</h2>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onAdd}
-              className="flex items-center gap-1.5 rounded-full bg-primary py-1.5 pl-2 pr-3 text-primary-foreground transition hover:opacity-90"
-            >
-              <Plus className="size-3.5" />
-              <span className="text-[11px] font-semibold uppercase tracking-wider">Add</span>
-            </button>
-            <button
-              onClick={onClose}
-              aria-label="Close"
-              className="grid size-8 place-items-center rounded-full bg-white/5 text-muted-foreground hover:text-foreground"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-          {tracks.length === 0 && (
-            <div className="grid place-items-center rounded-2xl border border-dashed border-white/10 py-12 text-center">
-              <Music2 className="size-6 text-muted-foreground" />
-              <p className="mt-3 text-sm text-muted-foreground">No music yet.</p>
-              <button
-                onClick={onAdd}
-                className="mt-4 rounded-full bg-white/5 px-4 py-2 text-xs font-medium hover:bg-white/10"
-              >
-                Load MP3s from your device
-              </button>
-            </div>
-          )}
-          {tracks.map((t, i) => {
-            const active = i === current;
-            return (
-              <div
-                key={t.id}
-                className={`group flex items-center gap-3 rounded-2xl p-2 pr-3 transition ${
-                  active ? "bg-primary/15 ring-1 ring-primary/40" : "hover:bg-white/5"
-                }`}
-              >
-                <button
-                  onClick={() => onPick(i)}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                >
-                  <div
-                    className={`grid size-10 shrink-0 place-items-center rounded-xl ${
-                      active ? "bg-primary/25 text-primary" : "bg-white/5 text-muted-foreground"
-                    }`}
-                  >
-                    {active ? <Pause className="size-4" /> : <Play className="size-4" />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{t.title}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">{t.artist}</p>
-                  </div>
-                </button>
-                <button
-                  onClick={() => onRemove(t.id)}
-                  aria-label="Remove"
-                  className="grid size-7 place-items-center rounded-full text-muted-foreground opacity-0 transition hover:text-destructive group-hover:opacity-100"
-                >
-                  <X className="size-3.5" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}

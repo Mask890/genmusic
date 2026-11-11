@@ -2,8 +2,9 @@
 // Files are persisted so the library survives reloads.
 
 const DB_NAME = "pebble-player";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = "tracks";
+import type { PlayerSettings } from "./player-settings";
 
 /**
  * Ask the browser to mark this origin's storage as persistent so
@@ -39,6 +40,7 @@ function openDb(): Promise<IDBDatabase> {
         const store = db.createObjectStore(STORE, { keyPath: "id" });
         store.createIndex("addedAt", "addedAt");
       }
+      if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings");
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -77,4 +79,27 @@ export async function deleteTrack(id: string): Promise<void> {
     tx.onerror = () => reject(tx.error);
   });
   db.close();
+}
+
+export async function getPlayerSettings(): Promise<PlayerSettings | undefined> {
+  const db = await openDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const req = db.transaction("settings", "readonly").objectStore("settings").get("player");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  } finally { db.close(); }
+}
+
+export async function putPlayerSettings(settings: PlayerSettings): Promise<void> {
+  const db = await openDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("settings", "readwrite");
+      tx.objectStore("settings").put(settings, "player");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally { db.close(); }
 }

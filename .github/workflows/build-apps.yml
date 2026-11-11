@@ -73,7 +73,7 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bunx vite build --config native/vite.config.ts
-      - run: bunx cap add android && bunx cap sync android && node scripts/prepare-android-native.mjs
+      - run: ([ -d android/app/src/main/java ] || bunx cap add android) && bunx cap sync android && node scripts/prepare-android-native.mjs
       - run: node scripts/prepare-android.mjs
       - name: Build signed APK
         working-directory: android
@@ -101,5 +101,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
-          files=(release-files/*.exe release-files/*.dmg release-files/*.apk)
+          shopt -s globstar; files=(release-files/**/*.exe release-files/**/*.dmg release-files/**/*.apk)
           gh release create "v${APP_VERSION}" "${files[@]}" --target "${GITHUB_SHA}" --title "Pebble ${APP_VERSION}" --notes "Pebble ${APP_VERSION}: local playback and seven audio-reactive visualizers. Desktop installers are unsigned and may trigger security warnings. Download and install to update."

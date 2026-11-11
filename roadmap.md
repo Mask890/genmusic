@@ -1,5 +1,7 @@
 # Pebble downloads
 
+- [ ] Keep mobile controls above system navigation and add shared named playlists and a five-band equalizer; verify local persistence and playback.
+
 - [x] Add public support docs covering Android signing setup and visitor help; update the footer with the unpunctuated logo and existing page links while preserving legal and Contact placement.
 
 - [ ] Finish Android, Windows, and macOS installers and activate the download buttons: GitHub API access is authorized, but the account has no repositories; connect this project through Lovable Settings → Git so the app code and workflows reach GitHub. A public release destination, stable production Android signing credentials, and device testing are still required.

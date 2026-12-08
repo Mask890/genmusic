@@ -60,6 +60,7 @@ import android.Manifest;
 import android.database.Cursor;
 import android.os.Build;
 import android.provider.MediaStore;
+import java.util.Locale;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -90,9 +91,18 @@ public class MusicScanPlugin extends Plugin {
         else call.reject("Permission denied");
     }
 
+    private boolean hasNonMusicLabel(String value) {
+        if (value == null) return false;
+        String normalized = " " + value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim() + " ";
+        String[] labels = { "interview", "interviews", "recording", "recordings", "voice memo", "voice note", "voicemail", "voice mail",
+            "call recording", "recorded call", "phone recording", "meeting recording", "podcast", "audiobook", "audio book", "lecture", "recorder" };
+        for (String label : labels) if (normalized.contains(" " + label + " ")) return true;
+        return false;
+    }
+
     private void doScan(PluginCall call) {
         JSArray list = new JSArray();
-        String[] cols = { MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DATA };
+        String[] cols = { MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.ALBUM };
         // Only real music: excludes ringtones, alarms, notifications, podcasts and voice notes.
         String sel = MediaStore.Audio.Media.IS_MUSIC + " != 0 AND " + MediaStore.Audio.Media.DURATION + " >= 30000 AND "
             + MediaStore.Audio.Media.DATA + " NOT LIKE '%WhatsApp%' AND " + MediaStore.Audio.Media.DATA + " NOT LIKE '%/Recordings/%'";
@@ -100,12 +110,15 @@ public class MusicScanPlugin extends Plugin {
             sel += " AND " + MediaStore.Audio.Media.DATA + " NOT LIKE '%" + folder + "%'";
         try (Cursor c = getContext().getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols, sel, null, MediaStore.Audio.Media.TITLE + " ASC")) {
             while (c != null && c.moveToNext()) {
+                String title = c.getString(1), artist = c.getString(2), path = c.getString(3), album = c.getString(4);
+                String fileName = path == null ? "" : path.substring(path.lastIndexOf('/') + 1);
+                if (hasNonMusicLabel(title) || hasNonMusicLabel(artist) || hasNonMusicLabel(album) || hasNonMusicLabel(fileName)) continue;
                 JSObject o = new JSObject();
                 o.put("id", "ms-" + c.getLong(0));
-                o.put("title", c.getString(1));
-                String artist = c.getString(2);
+                o.put("title", title);
                 o.put("artist", artist == null || artist.equals("<unknown>") ? "Unknown artist" : artist);
-                o.put("path", c.getString(3));
+                o.put("album", album);
+                o.put("path", path);
                 list.put(o);
             }
         } catch (Exception e) { call.reject(e.getMessage()); return; }

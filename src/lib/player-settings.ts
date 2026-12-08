@@ -93,15 +93,26 @@ export function tuningNote(hz: number): string {
 const NON_MUSIC_FOLDERS = ["whatsapp", "telegram", "signal", "messenger", "viber", "recordings", "voice recorder", "call recordings",
   "org.telegram.messenger", "com.facebook.orca", "org.thoughtcrime.securesms", "com.whatsapp", "com.viber.voip"];
 
+const NON_MUSIC_LABELS = ["interview", "interviews", "recording", "recordings", "voice memo", "voice note", "voicemail", "voice mail",
+  "call recording", "recorded call", "phone recording", "meeting recording", "podcast", "audiobook", "audio book", "lecture", "recorder"];
+
+/** Match whole words or phrases so a song such as "Signal" is not caught by the Signal folder rule. */
+export function hasNonMusicLabel(value?: string): boolean {
+  if (typeof value !== "string") return false;
+  const normalized = ` ${value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+  return NON_MUSIC_LABELS.some((label) => normalized.includes(` ${label} `));
+}
+
 export function isSharedOrRecordedAudio(path: string): boolean {
   const folders = path.toLowerCase().split("/").slice(0, -1);
-  return folders.some((folder) => NON_MUSIC_FOLDERS.some((name) => folder === name || folder.startsWith(`${name} `)));
+  return folders.some((folder) => NON_MUSIC_FOLDERS.some((name) => folder === name || folder.startsWith(`${name} `))) || hasNonMusicLabel(path.split("/").pop());
 }
 
 /** Songs found on the device that may enter the library: no chat-app or recorded audio, and nothing the listener hid. */
-export function deviceMusic<T extends { id: string; path: string }>(found: T[], hiddenTrackIds: string[]): T[] {
+export function deviceMusic<T extends { id: string; path: string; title?: string; artist?: string; album?: string }>(found: T[], hiddenTrackIds: string[]): T[] {
   const hidden = new Set(hiddenTrackIds);
-  return found.filter((track) => !hidden.has(track.id) && !isSharedOrRecordedAudio(track.path));
+  return found.filter((track) => !hidden.has(track.id) && !isSharedOrRecordedAudio(track.path)
+    && !hasNonMusicLabel(track.title) && !hasNonMusicLabel(track.artist) && !hasNonMusicLabel(track.album));
 }
 
 export function normalizeHiddenTrackIds(ids: unknown): string[] {

@@ -104,7 +104,7 @@ export function Player() {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const rafRef = useRef<number | null>(null);
-  const [deviceFound, setDeviceFound] = useState<{ id: string; title: string; artist: string; path: string }[]>([]);
+  const [deviceFound, setDeviceFound] = useState<{ id: string; title: string; artist: string; album?: string; path: string }[]>([]);
   const pitchRef = useRef<{ node: AudioWorkletNode; ratio: number } | null>(null);
   const pitchStateRef = useRef<"pending" | "ready" | "failed">("pending");
   const tuningRef = useRef(settings.tuning);
@@ -194,7 +194,7 @@ export function Player() {
       .finally(() => {
         // In the Android app, automatically pick up music saved on the phone.
         if (cancelled || !Capacitor.isNativePlatform()) return;
-        const MusicScan = registerPlugin<{ scan(): Promise<{ tracks: { id: string; title: string; artist: string; path: string }[] }> }>("MusicScan");
+        const MusicScan = registerPlugin<{ scan(): Promise<{ tracks: { id: string; title: string; artist: string; album?: string; path: string }[] }> }>("MusicScan");
         MusicScan.scan()
           .then(({ tracks: found }) => {
             if (!cancelled) setDeviceFound(found);

@@ -73,4 +73,16 @@ describe('Music found on the phone', () => {
   ];
   test('chat-app and recorded audio is left out, music stays', () => expect(deviceMusic(found, []).map(t => t.id)).toEqual(['ms-1', 'ms-7']));
   test('a song the listener removed stays hidden', () => expect(deviceMusic(found, ['ms-1']).map(t => t.id)).toEqual(['ms-7']));
+  test('an interview title is left out even outside a recordings folder', () => {
+    const interview = { id: 'ms-8', path: '/storage/emulated/0/Music/Interview Recording.mp3', title: 'Interview Recording', artist: 'Unknown artist' };
+    expect(deviceMusic([...found, interview], []).map(t => t.id)).toEqual(['ms-1', 'ms-7']);
+  });
+  test('recorder metadata identifies an ambiguous title as non-music', () => {
+    const recording = { id: 'ms-9', path: '/storage/emulated/0/Music/Bank Debacle.mp3', title: 'Bank Debacle', artist: 'Unknown artist', album: 'Voice Recorder' };
+    expect(deviceMusic([...found, recording], []).map(t => t.id)).toEqual(['ms-1', 'ms-7']);
+  });
+  test('an untagged song is not hidden just because its artist is unknown', () => {
+    const song = { id: 'ms-10', path: '/storage/emulated/0/Music/Independent Song.mp3', title: 'Independent Song', artist: 'Unknown artist' };
+    expect(deviceMusic([...found, song], []).map(t => t.id)).toEqual(['ms-1', 'ms-7', 'ms-10']);
+  });
 });

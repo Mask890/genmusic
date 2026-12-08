@@ -18,3 +18,4 @@
 - Android test builds are manual, debug-signed Actions artifacts with a separate app identity; never publish them to the production Releases feed, so tests cannot replace user downloads or libraries.
 - Keep legal notices in one /legal content route with section anchors for footer deep links; these anchors navigate within a single unified document rather than replace separate content routes.
 - Keep public support guidance in /support with topic anchors; distinguish maintainer signing instructions from visitor help and never collect signing credentials on the public site.
+- Tuning lives in the shared player: keep-length tunings run through the self-contained AudioWorklet in src/lib/pitch-shift.ts (loaded from a Blob so native file:// builds need no extra asset); all others set the audio element's playbackRate with preservesPitch off.

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { playlistQueue, setPlaylistTrack, movePlaylistTrack, eqHeadroom, EQ_PRESETS, EQ_BANDS, normalizeEqGains } from './player-settings';
+import { createPitchShifter } from './pitch-shift';
+import { playlistQueue, setPlaylistTrack, movePlaylistTrack, eqHeadroom, EQ_PRESETS, EQ_BANDS, normalizeEqGains, TUNINGS, tuningPlayback } from './player-settings';
 const playlist = { id: 'road', name: 'Road Trip', trackIds: ['b', 'a'] };
 describe('Named playlists', () => {
   test('playback uses only playlist songs in saved order', () => {
@@ -25,5 +26,38 @@ describe('Equalizer audio', () => {
     const next = normalizeEqGains([6, 4, 0, 0, 0]);
     expect(next).toHaveLength(10);
     expect(next[0]).toBe(6); expect(next[3]).toBe(4); expect(next[9]).toBe(0);
+  });
+});
+describe('Tuning', () => {
+  test('choices are standard, 432, 528, 111, 741 and 963 Hz', () => expect(TUNINGS).toEqual([440, 432, 528, 111, 741, 963]));
+  test('standard leaves the song untouched', () => expect(tuningPlayback(440)).toEqual({ speed: 1, pitch: 1 }));
+  test('432 Hz keeps the original length and only lowers the pitch', () => {
+    const { speed, pitch } = tuningPlayback(432);
+    expect(speed).toBe(1); expect(pitch).toBeCloseTo(432 / 440, 6);
+  });
+  test('every other tuning plays at record speed', () => {
+    expect(tuningPlayback(528)).toEqual({ speed: 1.2, pitch: 1 });
+    expect(tuningPlayback(111).speed).toBeCloseTo(444 / 440, 6);
+    expect(tuningPlayback(741).speed).toBeCloseTo(741 / 880, 6);
+    expect(tuningPlayback(963).speed).toBeCloseTo(963 / 880, 6);
+    [528, 111, 741, 963].forEach(hz => expect(tuningPlayback(hz).pitch).toBe(1));
+  });
+  test('432 Hz shifter turns a 440 Hz tone into 432 Hz without dropouts', () => {
+    const rate = 48000, seconds = 6, block = 128;
+    const shifter = createPitchShifter(rate, 432 / 440, 1);
+    const out = new Float32Array(rate * seconds);
+    for (let start = 0; start < out.length; start += block) {
+      const input = new Float32Array(block);
+      for (let i = 0; i < block; i++) input[i] = Math.sin(2 * Math.PI * 440 * (start + i) / rate);
+      shifter.process([input], [out.subarray(start, start + block)]);
+    }
+    let crossings = 0, quietest = 1;
+    for (let i = rate; i < out.length - 1; i++) if (out[i] < 0 && out[i + 1] >= 0) crossings++;
+    for (let i = rate; i < out.length - 480; i += 480) {
+      let peak = 0; for (let k = 0; k < 480; k++) peak = Math.max(peak, Math.abs(out[i + k]));
+      quietest = Math.min(quietest, peak);
+    }
+    expect(crossings / (seconds - 1)).toBeCloseTo(432, 0);
+    expect(quietest).toBeGreaterThan(0.9);
   });
 });

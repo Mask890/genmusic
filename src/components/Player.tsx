@@ -25,7 +25,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { PlayerLibrary } from "@/components/PlayerLibrary";
 import { PlayerEqualizer } from "@/components/PlayerEqualizer";
-import { DEFAULT_SETTINGS, EQ_BANDS, eqHeadroom, playlistQueue, type PlayerSettings } from "@/lib/player-settings";
+import { DEFAULT_SETTINGS, EQ_BANDS, eqHeadroom, playlistQueue, tuningPlayback, type PlayerSettings } from "@/lib/player-settings";
+import { createPitchNode, loadPitchShifter } from "@/lib/pitch-shift";
 
 type RepeatMode = "off" | "all" | "one";
 type VizMode =
@@ -103,6 +104,10 @@ export function Player() {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const rafRef = useRef<number | null>(null);
+  const pitchRef = useRef<{ node: AudioWorkletNode; ratio: number } | null>(null);
+  const pitchStateRef = useRef<"pending" | "ready" | "failed">("pending");
+  const tuningRef = useRef(settings.tuning);
+  tuningRef.current = settings.tuning;
 
   const track = tracks[current];
   const playlist = settings.playlists.find((p) => p.id === selectedPlaylist);
@@ -129,6 +134,31 @@ export function Player() {
     filtersRef.current.forEach((filter, i) => filter.gain.setTargetAtTime(settings.eqEnabled ? settings.eqGains[i] : 0, ctx.currentTime, 0.03));
     headroomRef.current?.gain.setTargetAtTime(eqHeadroom(settings.eqEnabled, settings.eqGains), ctx.currentTime, 0.03);
   }, [settings.eqEnabled, settings.eqGains]);
+
+  // Tuning: 432 Hz shifts pitch only (same length); other tunings change playback speed like a record.
+  const applyTuning = (hz: number) => {
+    const { speed, pitch } = tuningPlayback(hz);
+    const usePitchNode = pitch !== 1 && pitchStateRef.current === "ready";
+    const rate = pitch !== 1 && pitchStateRef.current === "failed" ? pitch : speed;
+    const audio = audioRef.current as (HTMLAudioElement & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean }) | null;
+    if (audio) {
+      audio.preservesPitch = false; audio.webkitPreservesPitch = false; audio.mozPreservesPitch = false;
+      audio.defaultPlaybackRate = rate; audio.playbackRate = rate;
+    }
+    const ctx = audioCtxRef.current, src = sourceRef.current, headroom = headroomRef.current;
+    if (!ctx || !src || !headroom) return;
+    const active = pitchRef.current;
+    if (active && (!usePitchNode || active.ratio !== pitch)) {
+      src.disconnect(); active.node.disconnect(); pitchRef.current = null; src.connect(headroom);
+    }
+    if (usePitchNode && !pitchRef.current) {
+      const node = createPitchNode(ctx, pitch);
+      src.disconnect(); src.connect(node); node.connect(headroom);
+      pitchRef.current = { node, ratio: pitch };
+    }
+  };
+
+  useEffect(() => { applyTuning(settings.tuning); }, [settings.tuning, track?.id]);
 
   // Load persisted tracks from IndexedDB on mount
   useEffect(() => {
@@ -234,6 +264,8 @@ export function Player() {
       audioCtxRef.current = ctx;
       analyserRef.current = analyser;
       sourceRef.current = src;
+      loadPitchShifter(ctx).then(() => { pitchStateRef.current = "ready"; }, () => { pitchStateRef.current = "failed"; })
+        .then(() => applyTuning(tuningRef.current));
     }
     audioCtxRef.current?.resume();
   };
@@ -468,7 +500,7 @@ export function Player() {
           <Plus className="size-4" />
         </Button>
         <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Now Playing</span>
-        <Button variant="ghost" size="icon" onClick={() => setEqOpen(true)} disabled={!settingsReady} aria-label="Open equalizer" title="Equalizer" className={settings.eqEnabled ? "text-accent" : "text-muted-foreground"}><SlidersHorizontal /></Button>
+        <Button variant="ghost" size="icon" onClick={() => setEqOpen(true)} disabled={!settingsReady} aria-label="Open equalizer" title="Equalizer & tuning" className={settings.eqEnabled ? "text-accent" : "text-muted-foreground"}><SlidersHorizontal /></Button>
         <Button variant="ghost"
           onClick={() => setLibraryOpen(true)}
           aria-label="Open library"
@@ -660,7 +692,8 @@ export function Player() {
         }}
         onAdd={() => fileInputRef.current?.click()} onRemove={removeTrack} />
       <PlayerEqualizer open={eqOpen} onClose={() => setEqOpen(false)} enabled={settings.eqEnabled} gains={settings.eqGains}
-        onChange={(eqEnabled, eqGains) => updateSettings({ ...settings, eqEnabled, eqGains })} />
+        onChange={(eqEnabled, eqGains) => updateSettings({ ...settings, eqEnabled, eqGains })}
+        tuning={settings.tuning} onTuningChange={(tuning) => updateSettings({ ...settings, tuning })} />
 
       {/* Vignette */}
       <div className="pointer-events-none absolute inset-0 z-40 rounded-[40px] ring-1 ring-inset ring-border" />

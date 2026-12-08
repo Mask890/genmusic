@@ -13,8 +13,9 @@ export type PlayerSettings = {
   playlists: Playlist[];
   eqEnabled: boolean;
   eqGains: number[];
+  tuning: number;
 };
-export const DEFAULT_SETTINGS: PlayerSettings = { playlists: [], eqEnabled: false, eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+export const DEFAULT_SETTINGS: PlayerSettings = { playlists: [], eqEnabled: false, eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], tuning: 440 };
 
 export function playlistQueue<T extends { id: string }>(tracks: T[], playlist?: Playlist): T[] {
   if (!playlist) return tracks;
@@ -54,4 +55,35 @@ export function normalizeEqGains(gains: unknown): number[] {
     const from = values[upper - 1] ?? 0, to = values[upper] ?? 0;
     return Math.round(from + ((to - from) * (x - lo)) / (hi - lo));
   });
+}
+
+export const STANDARD_TUNING = 440;
+export const TUNINGS = [440, 432, 528, 111, 741, 963];
+/** Tunings that shift the pitch but keep the song's original length; every other tuning plays like a record at a different speed. */
+const KEEP_LENGTH_TUNINGS = [432];
+
+export function normalizeTuning(hz: unknown): number {
+  return typeof hz === "number" && TUNINGS.includes(hz) ? hz : STANDARD_TUNING;
+}
+
+/** How far the song shifts so the note A (440 Hz) lands on the chosen frequency or one of its octaves. */
+export function tuningRatio(hz: number): number {
+  let ratio = hz / STANDARD_TUNING;
+  while (ratio > Math.SQRT2) ratio /= 2;
+  while (ratio < Math.SQRT1_2) ratio *= 2;
+  return ratio;
+}
+
+/** speed: how fast the song plays (1 = original length). pitch: extra pitch shift applied without changing length. */
+export function tuningPlayback(hz: number): { speed: number; pitch: number } {
+  const ratio = tuningRatio(normalizeTuning(hz));
+  return KEEP_LENGTH_TUNINGS.includes(hz) ? { speed: 1, pitch: ratio } : { speed: ratio, pitch: 1 };
+}
+
+export function tuningNote(hz: number): string {
+  const { speed, pitch } = tuningPlayback(hz);
+  if (speed === 1 && pitch === 1) return "The song exactly as recorded.";
+  if (speed === 1) return `Slightly ${pitch < 1 ? "lower and warmer" : "higher and brighter"}. The song keeps its original length.`;
+  const percent = Math.max(1, Math.round(Math.abs(speed - 1) * 100));
+  return speed > 1 ? `Higher pitch, and the song plays ${percent}% faster.` : `Lower pitch, and the song plays ${percent}% slower.`;
 }

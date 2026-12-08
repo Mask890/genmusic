@@ -39,7 +39,7 @@ function Support() {
           </section>
           <section id="library" className="scroll-mt-8">
             <h2>Your music library</h2>
-            <p>Import MP3s from your device using the player’s import button. Your songs stay on your device, not on a Pebble server. The current apps use the file picker rather than automatically scanning music folders.</p>
+            <p>The Android app finds the music saved on your phone by itself. It skips ringtones, alarms, notification sounds, recordings, audio shared through chat apps such as WhatsApp, Telegram, Messenger and Signal, and anything shorter than 30 seconds. If something unwanted still appears, remove it from the library and it stays hidden. On Windows, Mac and the website, add songs with the player’s import button. Your songs stay on your device, not on a Pebble server.</p>
             <p>The website demo and installed apps have separate libraries. Clearing site storage, uninstalling an app, or storage cleanup can remove saved copies. Keep your original files somewhere safe so you can import them again. The editor’s preview may also reset saved storage during updates.</p>
           </section>
           <section id="android-signing" className="scroll-mt-8">

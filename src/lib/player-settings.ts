@@ -14,8 +14,9 @@ export type PlayerSettings = {
   eqEnabled: boolean;
   eqGains: number[];
   tuning: number;
+  hiddenTrackIds: string[];
 };
-export const DEFAULT_SETTINGS: PlayerSettings = { playlists: [], eqEnabled: false, eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], tuning: 440 };
+export const DEFAULT_SETTINGS: PlayerSettings = { playlists: [], eqEnabled: false, eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], tuning: 440, hiddenTrackIds: [] };
 
 export function playlistQueue<T extends { id: string }>(tracks: T[], playlist?: Playlist): T[] {
   if (!playlist) return tracks;
@@ -86,4 +87,23 @@ export function tuningNote(hz: number): string {
   if (speed === 1) return `Slightly ${pitch < 1 ? "lower and warmer" : "higher and brighter"}. The song keeps its original length.`;
   const percent = Math.max(1, Math.round(Math.abs(speed - 1) * 100));
   return speed > 1 ? `Higher pitch, and the song plays ${percent}% faster.` : `Lower pitch, and the song plays ${percent}% slower.`;
+}
+
+/** Folders that hold audio shared through chat apps or recorded on the phone, never the listener's music. */
+const NON_MUSIC_FOLDERS = ["whatsapp", "telegram", "signal", "messenger", "viber", "recordings", "voice recorder", "call recordings",
+  "org.telegram.messenger", "com.facebook.orca", "org.thoughtcrime.securesms", "com.whatsapp", "com.viber.voip"];
+
+export function isSharedOrRecordedAudio(path: string): boolean {
+  const folders = path.toLowerCase().split("/").slice(0, -1);
+  return folders.some((folder) => NON_MUSIC_FOLDERS.some((name) => folder === name || folder.startsWith(`${name} `)));
+}
+
+/** Songs found on the device that may enter the library: no chat-app or recorded audio, and nothing the listener hid. */
+export function deviceMusic<T extends { id: string; path: string }>(found: T[], hiddenTrackIds: string[]): T[] {
+  const hidden = new Set(hiddenTrackIds);
+  return found.filter((track) => !hidden.has(track.id) && !isSharedOrRecordedAudio(track.path));
+}
+
+export function normalizeHiddenTrackIds(ids: unknown): string[] {
+  return Array.isArray(ids) ? [...new Set(ids.filter((id): id is string => typeof id === "string"))] : [];
 }

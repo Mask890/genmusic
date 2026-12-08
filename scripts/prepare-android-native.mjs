@@ -96,6 +96,8 @@ public class MusicScanPlugin extends Plugin {
         // Only real music: excludes ringtones, alarms, notifications, podcasts and voice notes.
         String sel = MediaStore.Audio.Media.IS_MUSIC + " != 0 AND " + MediaStore.Audio.Media.DURATION + " >= 30000 AND "
             + MediaStore.Audio.Media.DATA + " NOT LIKE '%WhatsApp%' AND " + MediaStore.Audio.Media.DATA + " NOT LIKE '%/Recordings/%'";
+        for (String folder : new String[] { "/Telegram/", "/Signal/", "/Messenger/", "/Viber/", "org.telegram.messenger", "com.facebook.orca", "org.thoughtcrime.securesms" })
+            sel += " AND " + MediaStore.Audio.Media.DATA + " NOT LIKE '%" + folder + "%'";
         try (Cursor c = getContext().getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols, sel, null, MediaStore.Audio.Media.TITLE + " ASC")) {
             while (c != null && c.moveToNext()) {
                 JSObject o = new JSObject();

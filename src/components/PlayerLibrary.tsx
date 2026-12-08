@@ -7,11 +7,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { movePlaylistTrack, playlistQueue, setPlaylistTrack, type Playlist } from "@/lib/player-settings";
 
 type LibraryTrack = { id: string; title: string; artist: string };
-export function PlayerLibrary({ open, onClose, tracks, currentId, playlists, selectedId, onSelect, onChange, onPick, onAdd, onRemove, error }: {
+export function PlayerLibrary({ open, onClose, tracks, currentId, playlists, selectedId, onSelect, onChange, onPick, onAdd, onRemove, error, hiddenCount, onRestoreHidden }: {
   open: boolean; onClose: () => void; tracks: LibraryTrack[]; currentId?: string;
   playlists: Playlist[]; selectedId: string; onSelect: (id: string) => void;
   onChange: (playlists: Playlist[]) => void; onPick: (id: string) => void;
   onAdd: () => void; onRemove: (id: string) => void; error: string;
+  hiddenCount: number; onRestoreHidden: () => void;
 }) {
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState(false);
@@ -56,6 +57,7 @@ export function PlayerLibrary({ open, onClose, tracks, currentId, playlists, sel
           </>}
         </div>)}
       </div>
+      {!playlist && hiddenCount > 0 && <Button variant="ghost" size="sm" className="self-start text-muted-foreground" onClick={onRestoreHidden}>Bring back {hiddenCount} hidden {hiddenCount === 1 ? "song" : "songs"}</Button>}
     </DialogContent>
   </Dialog>;
 }

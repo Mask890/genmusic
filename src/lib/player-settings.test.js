@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createPitchShifter } from './pitch-shift';
-import { playlistQueue, setPlaylistTrack, movePlaylistTrack, eqHeadroom, EQ_PRESETS, EQ_BANDS, normalizeEqGains, TUNINGS, tuningPlayback } from './player-settings';
+import { playlistQueue, setPlaylistTrack, movePlaylistTrack, eqHeadroom, EQ_PRESETS, EQ_BANDS, normalizeEqGains, TUNINGS, tuningPlayback, deviceMusic } from './player-settings';
 const playlist = { id: 'road', name: 'Road Trip', trackIds: ['b', 'a'] };
 describe('Named playlists', () => {
   test('playback uses only playlist songs in saved order', () => {
@@ -60,4 +60,17 @@ describe('Tuning', () => {
     expect(crossings / (seconds - 1)).toBeCloseTo(432, 0);
     expect(quietest).toBeGreaterThan(0.9);
   });
+});
+describe('Music found on the phone', () => {
+  const found = [
+    { id: 'ms-1', path: '/storage/emulated/0/Music/Artist/Song.mp3' },
+    { id: 'ms-2', path: '/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/AUD-1.mp3' },
+    { id: 'ms-3', path: '/storage/emulated/0/Telegram/Telegram Audio/clip.mp3' },
+    { id: 'ms-4', path: '/storage/emulated/0/Music/Messenger/voice.mp3' },
+    { id: 'ms-5', path: '/storage/emulated/0/Signal/audio.mp3' },
+    { id: 'ms-6', path: '/storage/emulated/0/Recordings/memo.mp3' },
+    { id: 'ms-7', path: '/storage/emulated/0/Music/Signal.mp3' },
+  ];
+  test('chat-app and recorded audio is left out, music stays', () => expect(deviceMusic(found, []).map(t => t.id)).toEqual(['ms-1', 'ms-7']));
+  test('a song the listener removed stays hidden', () => expect(deviceMusic(found, ['ms-1']).map(t => t.id)).toEqual(['ms-7']));
 });

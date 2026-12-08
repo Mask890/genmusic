@@ -25,7 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PlayerLibrary } from "@/components/PlayerLibrary";
 import { PlayerEqualizer } from "@/components/PlayerEqualizer";
-import { DEFAULT_SETTINGS, EQ_BANDS, eqHeadroom, playlistQueue, tuningPlayback, type PlayerSettings } from "@/lib/player-settings";
+import { DEFAULT_SETTINGS, EQ_BANDS, deviceMusic, eqHeadroom, playlistQueue, tuningPlayback, type PlayerSettings } from "@/lib/player-settings";
 import { createPitchNode, loadPitchShifter } from "@/lib/pitch-shift";
 
 type RepeatMode = "off" | "all" | "one";
@@ -104,6 +104,7 @@ export function Player() {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const rafRef = useRef<number | null>(null);
+  const [deviceFound, setDeviceFound] = useState<{ id: string; title: string; artist: string; path: string }[]>([]);
   const pitchRef = useRef<{ node: AudioWorkletNode; ratio: number } | null>(null);
   const pitchStateRef = useRef<"pending" | "ready" | "failed">("pending");
   const tuningRef = useRef(settings.tuning);
@@ -160,6 +161,17 @@ export function Player() {
 
   useEffect(() => { applyTuning(settings.tuning); }, [settings.tuning, track?.id]);
 
+  // Songs the Android app found on the phone join the library unless they are chat/recorded audio or hidden by the listener.
+  useEffect(() => {
+    if (!settingsReady || !deviceFound.length) return;
+    const allowed = deviceMusic(deviceFound, settings.hiddenTrackIds);
+    setTracks((prev) => {
+      const ids = new Set(prev.map((t) => t.id));
+      const added = allowed.filter((f) => !ids.has(f.id));
+      return added.length ? [...prev, ...added.map((f) => ({ id: f.id, url: Capacitor.convertFileSrc(f.path), title: f.title, artist: f.artist }))] : prev;
+    });
+  }, [deviceFound, settingsReady, settings.hiddenTrackIds]);
+
   // Load persisted tracks from IndexedDB on mount
   useEffect(() => {
     let cancelled = false;
@@ -185,12 +197,7 @@ export function Player() {
         const MusicScan = registerPlugin<{ scan(): Promise<{ tracks: { id: string; title: string; artist: string; path: string }[] }> }>("MusicScan");
         MusicScan.scan()
           .then(({ tracks: found }) => {
-            if (cancelled || !found.length) return;
-            const scanned: Track[] = found.map((f) => ({ id: f.id, url: Capacitor.convertFileSrc(f.path), title: f.title, artist: f.artist }));
-            setTracks((prev) => {
-              const ids = new Set(prev.map((t) => t.id));
-              return [...prev, ...scanned.filter((t) => !ids.has(t.id))];
-            });
+            if (!cancelled) setDeviceFound(found);
           })
           .catch((err) => console.warn("Music scan unavailable", err));
       });
@@ -432,7 +439,9 @@ export function Player() {
   };
 
   const removeTrack = (id: string) => {
-    setSettings((prev) => ({ ...prev, playlists: prev.playlists.map((p) => ({ ...p, trackIds: p.trackIds.filter((trackId) => trackId !== id) })) }));
+    // A song the app found on the phone stays hidden after removal instead of returning on the next scan.
+    const foundOnDevice = id.startsWith("ms-");
+    setSettings((prev) => ({ ...prev, hiddenTrackIds: foundOnDevice ? [...new Set([...prev.hiddenTrackIds, id])] : prev.hiddenTrackIds, playlists: prev.playlists.map((p) => ({ ...p, trackIds: p.trackIds.filter((trackId) => trackId !== id) })) }));
     dbDelete(id).catch((err) => console.warn("Failed to delete track", err));
     setTracks((prev) => {
       const idx = prev.findIndex((t) => t.id === id);
@@ -690,7 +699,8 @@ export function Player() {
           setCurrent(index); setPlaying(true); setLibraryOpen(false);
           if (index === current) audioRef.current?.play().catch(() => setPlaying(false));
         }}
-        onAdd={() => fileInputRef.current?.click()} onRemove={removeTrack} />
+        onAdd={() => fileInputRef.current?.click()} onRemove={removeTrack}
+        hiddenCount={settings.hiddenTrackIds.length} onRestoreHidden={() => updateSettings({ ...settings, hiddenTrackIds: [] })} />
       <PlayerEqualizer open={eqOpen} onClose={() => setEqOpen(false)} enabled={settings.eqEnabled} gains={settings.eqGains}
         onChange={(eqEnabled, eqGains) => updateSettings({ ...settings, eqEnabled, eqGains })}
         tuning={settings.tuning} onTuningChange={(tuning) => updateSettings({ ...settings, tuning })} />

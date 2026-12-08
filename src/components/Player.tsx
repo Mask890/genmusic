@@ -223,7 +223,7 @@ export function Player() {
         const filter = ctx.createBiquadFilter();
         filter.type = i === 0 ? "lowshelf" : i === EQ_BANDS.length - 1 ? "highshelf" : "peaking";
         filter.frequency.value = frequency;
-        filter.Q.value = 1;
+        filter.Q.value = 1.41;
         filter.gain.value = settings.eqEnabled ? settings.eqGains[i] : 0;
         previous.connect(filter);
         previous = filter;

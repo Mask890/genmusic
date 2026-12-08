@@ -4,7 +4,7 @@
 const DB_NAME = "pebble-player";
 const DB_VERSION = 2;
 const STORE = "tracks";
-import type { PlayerSettings } from "./player-settings";
+import { normalizeEqGains, type PlayerSettings } from "./player-settings";
 
 /**
  * Ask the browser to mark this origin's storage as persistent so
@@ -86,7 +86,7 @@ export async function getPlayerSettings(): Promise<PlayerSettings | undefined> {
   try {
     return await new Promise((resolve, reject) => {
       const req = db.transaction("settings", "readonly").objectStore("settings").get("player");
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => resolve(req.result ? { ...req.result, eqGains: normalizeEqGains(req.result.eqGains) } : undefined);
       req.onerror = () => reject(req.error);
     });
   } finally { db.close(); }

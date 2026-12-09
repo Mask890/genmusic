@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createPitchShifter } from './pitch-shift';
-import { playlistQueue, setPlaylistTrack, movePlaylistTrack, eqHeadroom, EQ_PRESETS, EQ_BANDS, normalizeEqGains, TUNINGS, tuningPlayback, deviceMusic } from './player-settings';
+import { playlistQueue, setPlaylistTrack, movePlaylistTrack, eqHeadroom, EQ_PRESETS, EQ_BANDS, normalizeEqGains, TUNINGS, tuningPlayback, deviceMusic, playAfterSong } from './player-settings';
 const playlist = { id: 'road', name: 'Road Trip', trackIds: ['b', 'a'] };
 describe('Named playlists', () => {
   test('playback uses only playlist songs in saved order', () => {
@@ -14,6 +14,18 @@ describe('Named playlists', () => {
   });
   test('song order can be moved', () => expect(movePlaylistTrack(playlist, 'a', -1).trackIds).toEqual(['a', 'b']));
   test('missing device songs are skipped', () => expect(playlistQueue([{ id: 'a' }], playlist).map(t => t.id)).toEqual(['a']));
+});
+describe('When a song finishes', () => {
+  const at = (o) => playAfterSong({ repeat: 'off', shuffle: false, queueLength: 3, index: 0, ...o });
+  test('the next song starts by itself', () => expect(at({})).toBe('next'));
+  test('repeat off stops after the last song', () => expect(at({ index: 2 })).toBe('stop'));
+  test('repeat all carries on after the last song', () => expect(at({ repeat: 'all', index: 2 })).toBe('next'));
+  test('repeat all with a single song plays it again', () => expect(at({ repeat: 'all', queueLength: 1 })).toBe('restart'));
+  test('repeat one plays the same song again', () => expect(at({ repeat: 'one', index: 2 })).toBe('restart'));
+  test('a song that cannot be played is skipped, not repeated', () => {
+    expect(at({ repeat: 'one', failed: true, failedInARow: 1 })).toBe('next');
+    expect(at({ repeat: 'all', failed: true, failedInARow: 3 })).toBe('stop');
+  });
 });
 describe('Equalizer audio', () => {
   test('flat and bypass preserve unity gain', () => { expect(eqHeadroom(true, EQ_PRESETS.Flat)).toBe(1); expect(eqHeadroom(false, EQ_PRESETS['Bass Boost'])).toBe(1); });

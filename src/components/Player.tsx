@@ -25,7 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PlayerLibrary } from "@/components/PlayerLibrary";
 import { PlayerEqualizer } from "@/components/PlayerEqualizer";
-import { DEFAULT_SETTINGS, EQ_BANDS, deviceMusic, eqHeadroom, playlistQueue, tuningPlayback, type PlayerSettings } from "@/lib/player-settings";
+import { DEFAULT_SETTINGS, EQ_BANDS, deviceMusic, eqHeadroom, playAfterSong, playlistQueue, tuningPlayback, type PlayerSettings } from "@/lib/player-settings";
 import { createPitchNode, loadPitchShifter } from "@/lib/pitch-shift";
 
 type RepeatMode = "off" | "all" | "one";
@@ -99,6 +99,10 @@ export function Player() {
   const [vizMode, setVizMode] = useState<VizMode>("plasma");
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const finishedRef = useRef(false);
+  const failedInARowRef = useRef(0);
+  const stuckRef = useRef({ time: -1, checks: 0 });
+  const songFinishedRef = useRef<(failed?: boolean) => void>(() => {});
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -374,14 +378,48 @@ export function Player() {
     setCurrent(tracks.findIndex((t) => t.id === previous.id));
   };
 
+  // What happens when a song finishes (or cannot be played): repeat it, move on, or stop at the end of the list.
+  const songFinished = (failed = false) => {
+    const audio = audioRef.current;
+    if (!audio || !track || finishedRef.current) return;
+    finishedRef.current = true;
+    const restart = () => {
+      finishedRef.current = false;
+      audio.currentTime = 0;
+      audio.play().catch((e) => { if (e?.name === "NotAllowedError") setPlaying(false); });
+    };
+    const next = playAfterSong({ repeat, shuffle, queueLength: queue.length, index: queue.findIndex((t) => t.id === track.id), failed, failedInARow: failedInARowRef.current });
+    if (next === "restart") restart();
+    else if (next === "next") nextTrack();
+    else setPlaying(false);
+  };
+  songFinishedRef.current = songFinished;
+
+  // Some phones never announce that a song ended; notice when playback sits still at the very end and move on.
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => {
+      const audio = audioRef.current;
+      if (!audio || finishedRef.current) return;
+      if (audio.ended) return songFinishedRef.current();
+      const stuck = stuckRef.current;
+      if (audio.paused || audio.currentTime !== stuck.time) { stuckRef.current = { time: audio.currentTime, checks: 0 }; return; }
+      stuck.checks += 1;
+      if (stuck.checks >= 2 && Number.isFinite(audio.duration) && audio.duration - audio.currentTime < 2) songFinishedRef.current();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [playing]);
+
   // when track changes, autoplay if we were playing
   useEffect(() => {
     if (!audioRef.current || !track) return;
+    finishedRef.current = false;
+    stuckRef.current = { time: -1, checks: 0 };
     audioRef.current.src = track.url;
     audioRef.current.load();
     if (playing) {
       ensureAnalyser();
-      audioRef.current.play().catch(() => setPlaying(false));
+      audioRef.current.play().catch((e) => { if (e?.name === "NotAllowedError") setPlaying(false); });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track?.id]);
@@ -475,16 +513,9 @@ export function Player() {
           setProgress(el.duration ? (el.currentTime / el.duration) * 100 : 0);
         }}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-        onEnded={() => {
-          if (repeat === "one" && audioRef.current) {
-            audioRef.current.currentTime = 0;
-            audioRef.current.play();
-          } else if (repeat === "off" && track?.id === queue.at(-1)?.id) {
-            setPlaying(false);
-          } else {
-            nextTrack();
-          }
-        }}
+        onPlaying={() => { finishedRef.current = false; failedInARowRef.current = 0; }}
+        onEnded={() => songFinished()}
+        onError={() => { if (playing) { failedInARowRef.current += 1; songFinished(true); } }}
       />
 
       {/* Ambient background orbs */}

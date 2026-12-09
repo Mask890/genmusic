@@ -24,6 +24,19 @@ export function playlistQueue<T extends { id: string }>(tracks: T[], playlist?: 
   return playlist.trackIds.flatMap((id) => { const track = byId.get(id); return track ? [track] : []; });
 }
 
+/** What the player does when a song finishes, or fails to play: play it again, go to the next song, or stop. */
+export function playAfterSong(o: { repeat: "off" | "all" | "one"; shuffle: boolean; queueLength: number; index: number; failed?: boolean; failedInARow?: number }): "restart" | "next" | "stop" {
+  if (o.failed) {
+    // Skip a song that cannot be played, but stop once every song in the list has failed.
+    if (o.queueLength <= 1 || (o.failedInARow ?? 0) >= o.queueLength) return "stop";
+    return o.repeat === "off" && !o.shuffle && o.index === o.queueLength - 1 ? "stop" : "next";
+  }
+  if (o.repeat === "one") return "restart";
+  if (o.repeat === "off" && o.index === o.queueLength - 1) return "stop";
+  if (o.queueLength === 0) return "stop";
+  return o.queueLength === 1 && o.index === 0 ? "restart" : "next";
+}
+
 export function setPlaylistTrack(playlist: Playlist, id: string, included: boolean): Playlist {
   return { ...playlist, trackIds: included ? [...new Set([...playlist.trackIds, id])] : playlist.trackIds.filter((t) => t !== id) };
 }

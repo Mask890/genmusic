@@ -5,7 +5,7 @@ import { File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
-import { nameFromFile, playAfterSong, queueFor, tuningRatio, type Playlist, type Repeat, type Track } from "./pebble";
+import { isRecording, nameFromFile, playAfterSong, queueFor, tuningRatio, type Playlist, type Repeat, type Track } from "./pebble";
 
 const KEY = "pebble.library.v1";
 // Phones copy each song into the app's own folder so it stays; the browser preview cannot, so songs last one visit there.
@@ -202,17 +202,22 @@ export function removeTrack(id: string): () => void {
   };
 }
 
-/** Opens the phone's file picker and adds the chosen songs. Returns how many were added, or null when it could not open. */
-export async function addSongs(): Promise<number | null> {
+/** Opens the phone's file picker and adds the chosen songs. Returns how many were added and how many recordings were left out, or null when it could not open. */
+export async function addSongs(): Promise<{ added: number; skipped: number } | null> {
   let picked: DocumentPicker.DocumentPickerResult;
   try {
     picked = await DocumentPicker.getDocumentAsync({ type: "audio/*", multiple: true, copyToCacheDirectory: true });
   } catch {
     return null;
   }
-  if (picked.canceled) return 0;
+  if (picked.canceled) return { added: 0, skipped: 0 };
+  let skipped = 0;
   const added: Track[] = [];
   for (const asset of picked.assets) {
+    if (isRecording(asset.name)) {
+      skipped += 1;
+      continue;
+    }
     const id = newId();
     const names = nameFromFile(asset.name);
     if (!keepsFiles) {
@@ -229,7 +234,7 @@ export async function addSongs(): Promise<number | null> {
     }
   }
   if (added.length) set({ tracks: [...state.tracks, ...added] });
-  return added.length;
+  return { added: added.length, skipped };
 }
 
 player.addListener("playbackStatusUpdate", (status) => {

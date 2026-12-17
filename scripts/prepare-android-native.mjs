@@ -100,6 +100,12 @@ public class MusicScanPlugin extends Plugin {
         return false;
     }
 
+    private boolean looksLikeRecordingFile(String fileName) {
+        if (fileName == null) return false;
+        String name = fileName.toLowerCase(Locale.ROOT);
+        return name.matches("^(aud|ptt|vn|rec|msg|voice|audio|record|recording)[-_ ]*[0-9]{4,}.*") || name.matches(".*-wa[0-9]{3,}.*") || name.matches(".*[.](amr|3gp|3ga|aud)$");
+    }
+
     private void doScan(PluginCall call) {
         JSArray list = new JSArray();
         String[] cols = { MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.ALBUM };
@@ -112,7 +118,7 @@ public class MusicScanPlugin extends Plugin {
             while (c != null && c.moveToNext()) {
                 String title = c.getString(1), artist = c.getString(2), path = c.getString(3), album = c.getString(4);
                 String fileName = path == null ? "" : path.substring(path.lastIndexOf('/') + 1);
-                if (hasNonMusicLabel(title) || hasNonMusicLabel(artist) || hasNonMusicLabel(album) || hasNonMusicLabel(fileName)) continue;
+                if (hasNonMusicLabel(title) || hasNonMusicLabel(artist) || hasNonMusicLabel(album) || hasNonMusicLabel(fileName) || looksLikeRecordingFile(fileName)) continue;
                 JSObject o = new JSObject();
                 o.put("id", "ms-" + c.getLong(0));
                 o.put("title", title);

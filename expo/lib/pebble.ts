@@ -83,3 +83,14 @@ export function clock(seconds: number): string {
   const s = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+const NON_MUSIC_LABELS = ["interview", "interviews", "recording", "recordings", "voice memo", "voice note", "voicemail", "voice mail",
+  "call recording", "recorded call", "phone recording", "meeting recording", "podcast", "audiobook", "audio book", "lecture", "recorder"];
+
+/** True for voice notes and recordings (AUD-20240101-WA0001, PTT-…, REC_0012, "Interview Recording"), which are not songs. Same rule as the downloads. */
+export function isRecording(fileName: string): boolean {
+  const name = fileName.toLowerCase();
+  if (/^(aud|ptt|vn|rec|msg|voice|audio|record|recording)[-_ ]*[0-9]{4,}/.test(name) || /-wa[0-9]{3,}/.test(name) || /[.](amr|3gp|3ga|aud)$/.test(name)) return true;
+  const words = ` ${name.replace(/[.][a-z0-9]{2,5}$/, "").replace(/[^a-z0-9]+/g, " ").trim()} `;
+  return NON_MUSIC_LABELS.some((label) => words.includes(` ${label} `));
+}

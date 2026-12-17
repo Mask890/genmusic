@@ -25,7 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PlayerLibrary } from "@/components/PlayerLibrary";
 import { PlayerEqualizer } from "@/components/PlayerEqualizer";
-import { DEFAULT_SETTINGS, EQ_BANDS, deviceMusic, eqHeadroom, playAfterSong, playlistQueue, tuningPlayback, type PlayerSettings } from "@/lib/player-settings";
+import { DEFAULT_SETTINGS, EQ_BANDS, deviceMusic, isSharedOrRecordedAudio, eqHeadroom, playAfterSong, playlistQueue, tuningPlayback, type PlayerSettings } from "@/lib/player-settings";
 import { createPitchNode, loadPitchShifter } from "@/lib/pitch-shift";
 
 type RepeatMode = "off" | "all" | "one";
@@ -312,9 +312,17 @@ export function Player() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing]);
 
+  const [importNote, setImportNote] = useState("");
   const handleFiles = async (fl: FileList | null) => {
     if (!fl) return;
-    const files = Array.from(fl).filter((f) => f.type.startsWith("audio"));
+    const audio = Array.from(fl).filter((f) => f.type.startsWith("audio"));
+    // Voice notes and recordings (AUD-…, PTT-…, recorder files) are not songs, so they stay out on every version.
+    const files = audio.filter((f) => !isSharedOrRecordedAudio(f.webkitRelativePath || f.name));
+    const skipped = audio.length - files.length;
+    if (skipped) {
+      setImportNote(`${skipped} ${skipped === 1 ? "file was" : "files were"} left out because ${skipped === 1 ? "it looks" : "they look"} like a recording, not a song.`);
+      window.setTimeout(() => setImportNote(""), 6000);
+    }
     if (!files.length) return;
     // Ensure durable storage before writing — fixes eviction in some previews.
     await requestPersistentStorage().catch(() => {});
@@ -561,6 +569,12 @@ export function Player() {
           e.target.value = "";
         }}
       />
+
+      {importNote && (
+        <p role="status" className="absolute inset-x-4 top-16 z-30 rounded-2xl bg-surface px-4 py-3 text-center text-sm text-foreground shadow-lg ring-1 ring-border">
+          {importNote}
+        </p>
+      )}
 
       {/* Hero */}
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-8 py-6">

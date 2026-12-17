@@ -65,9 +65,15 @@ export default function NowPlaying() {
   const hasSongs = s.tracks.length > 0;
 
   const add = async () => {
-    const count = await addSongs();
-    if (count === null) toast.show({ message: "Couldn't open your files. Try again." });
-    else if (count > 0) toast.show({ message: count === 1 ? "1 song added" : `${count} songs added` });
+    const result = await addSongs();
+    if (result === null) {
+      toast.show({ message: "Couldn't open your files. Try again." });
+      return;
+    }
+    const { added, skipped } = result;
+    const left = skipped > 0 ? `${skipped} ${skipped === 1 ? "recording" : "recordings"} left out` : "";
+    if (added > 0) toast.show({ message: `${added === 1 ? "1 song added" : `${added} songs added`}${left ? `, ${left}` : ""}` });
+    else if (left) toast.show({ message: `${left}. Only songs are added.` });
   };
 
   const renderRow = ({ item }: { item: Track }) => {

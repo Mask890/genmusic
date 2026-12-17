@@ -116,9 +116,16 @@ export function hasNonMusicLabel(value?: string): boolean {
   return NON_MUSIC_LABELS.some((label) => normalized.includes(` ${label} `));
 }
 
+/** File names phones and chat apps give to voice notes and recordings (AUD-20240101-WA0001, PTT-…, REC_0012), and recorder-only file types. */
+export function looksLikeRecordingFile(fileName?: string): boolean {
+  if (typeof fileName !== "string") return false;
+  const name = fileName.toLowerCase();
+  return /^(aud|ptt|vn|rec|msg|voice|audio|record|recording)[-_ ]*[0-9]{4,}/.test(name) || /-wa[0-9]{3,}/.test(name) || /[.](amr|3gp|3ga|aud)$/.test(name);
+}
+
 export function isSharedOrRecordedAudio(path: string): boolean {
   const folders = path.toLowerCase().split("/").slice(0, -1);
-  return folders.some((folder) => NON_MUSIC_FOLDERS.some((name) => folder === name || folder.startsWith(`${name} `))) || hasNonMusicLabel(path.split("/").pop());
+  return folders.some((folder) => NON_MUSIC_FOLDERS.some((name) => folder === name || folder.startsWith(`${name} `))) || hasNonMusicLabel(path.split("/").pop()) || looksLikeRecordingFile(path.split("/").pop());
 }
 
 /** Songs found on the device that may enter the library: no chat-app or recorded audio, and nothing the listener hid. */

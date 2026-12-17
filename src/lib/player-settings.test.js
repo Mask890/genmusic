@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createPitchShifter } from './pitch-shift';
-import { playlistQueue, setPlaylistTrack, movePlaylistTrack, eqHeadroom, EQ_PRESETS, EQ_BANDS, normalizeEqGains, TUNINGS, tuningPlayback, deviceMusic, playAfterSong } from './player-settings';
+import { playlistQueue, setPlaylistTrack, movePlaylistTrack, eqHeadroom, EQ_PRESETS, EQ_BANDS, normalizeEqGains, TUNINGS, tuningPlayback, deviceMusic, playAfterSong, isSharedOrRecordedAudio } from './player-settings';
 const playlist = { id: 'road', name: 'Road Trip', trackIds: ['b', 'a'] };
 describe('Named playlists', () => {
   test('playback uses only playlist songs in saved order', () => {
@@ -96,5 +96,16 @@ describe('Music found on the phone', () => {
   test('an untagged song is not hidden just because its artist is unknown', () => {
     const song = { id: 'ms-10', path: '/storage/emulated/0/Music/Independent Song.mp3', title: 'Independent Song', artist: 'Unknown artist' };
     expect(deviceMusic([...found, song], []).map(t => t.id)).toEqual(['ms-1', 'ms-7', 'ms-10']);
+  });
+});
+
+describe('recordings named by the phone or a chat app', () => {
+  test('AUD, PTT and numbered recorder files are left out', () => {
+    for (const name of ['AUD-20240101-WA0001.mp3', 'PTT-20231204-WA0012.opus', 'REC_0012.m4a', 'Voice 0045.mp3', 'memo.amr', 'clip.aud'])
+      expect(isSharedOrRecordedAudio(name)).toBe(true);
+  });
+  test('real songs are kept, even ones that start with similar letters', () => {
+    for (const name of ['Audioslave - Like a Stone.mp3', 'Sade - Smooth Operator.mp3', 'Record Player.mp3', '1979.mp3'])
+      expect(isSharedOrRecordedAudio(name)).toBe(false);
   });
 });

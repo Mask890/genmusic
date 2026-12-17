@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { nameFromFile, playAfterSong, queueFor, tuningRatio } from "./pebble";
+import { isRecording, nameFromFile, playAfterSong, queueFor, tuningRatio } from "./pebble";
 
 const base = { length: 3, shuffle: false, auto: true } as const;
 
@@ -35,4 +35,8 @@ test("a playlist plays only its own songs, in its order", () => {
 });
 test("file names split into artist and title", () => {
   expect(nameFromFile("Sade - Smooth Operator.mp3")).toEqual({ artist: "Sade", title: "Smooth Operator" });
+});
+test("AUD files and recordings are not songs", () => {
+  for (const name of ["AUD-20240101-WA0001.mp3", "PTT-20231204-WA0012.opus", "REC_0012.m4a", "Interview Recording.mp3", "memo.amr"]) expect(isRecording(name)).toBe(true);
+  for (const name of ["Audioslave - Like a Stone.mp3", "Sade - Smooth Operator.mp3", "Record Player.mp3"]) expect(isRecording(name)).toBe(false);
 });

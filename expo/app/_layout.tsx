@@ -54,6 +54,16 @@ export const unstable_settings = {
   },
 };
 
+function sheetOptions(title: string) {
+  return {
+    presentation: "formSheet" as const,
+    sheetAllowedDetents: "fitToContents" as const,
+    sheetGrabberVisible: true,
+    headerShown: true,
+    title,
+  };
+}
+
 export default function RootLayout() {
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
@@ -91,7 +101,11 @@ export default function RootLayout() {
                       headerShown: false,
                       ...platformStackOptions,
                     }}
-                  />
+                  >
+                    <Stack.Screen name="index" />
+                    <Stack.Screen name="tuning" options={sheetOptions("Tuning")} />
+                    <Stack.Screen name="new-playlist" options={sheetOptions("New playlist")} />
+                  </Stack>
                 </ExpandHost>
                 <ToastHost />
               </ThemeProvider>

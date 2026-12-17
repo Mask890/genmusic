@@ -16,3 +16,6 @@
 - [x] Verify website navigation, local playback, saved library, and release selection rules.
 - [x] Apply required package security update.
 - [ ] Verify native installers and Android system-navigation spacing on real devices; hardware testing and desktop signing/notarization remain outside the browser checks.
+- [x] Phone app (iPhone and Android) with library import, playback, light show, playlists and tuning; checked in Quick view only.
+- [ ] Phone app: equalizer, 432 Hz keep-length tuning, automatic music search and the remaining four visualizers; these need a different sound engine than the one the phone app uses now.
+- [ ] Phone app on real phones and in the App Store / Google Play: needs the user's paid Apple and Google developer accounts.

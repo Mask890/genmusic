@@ -1,0 +1,35 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "info": {
+      "en-US": {
+        "title": "Pebble Music Player",
+        "subtitle": "Playlists for your own songs",
+        "description": "Pebble is a simple way to listen to the music you already own.\n\nPick audio files from your device, gather them into playlists, and press play. Your library stays yours, with no clutter in the way.\n\nBuild a playlist in a few taps. Give it a name, add songs from your files, and come back to it whenever you like. When a playlist has run its course, you can delete it just as easily. Until you add songs, a friendly empty state tells you where your music will show up.\n\nPebble also includes a tuning screen so you can adjust how your music sounds. Smooth gradients, blur and glass effects, and subtle haptic feedback give the whole app a polished, tactile feel.\n\nYour playlists are saved on your device, so they are waiting for you the next time you open the app.\n\nDownload Pebble and turn your own files into a library worth playing.",
+        "keywords": [
+          "mp3",
+          "offline",
+          "audio",
+          "local",
+          "files",
+          "import",
+          "equalizer",
+          "tuner",
+          "tracks",
+          "library",
+          "listen"
+        ],
+        "promoText": ""
+      }
+    }
+  },
+  "play": {
+    "info": {
+      "en-US": {
+        "title": "Pebble Music Player",
+        "shortDescription": "Play your own audio files and organize songs into custom playlists.",
+        "fullDescription": "Pebble is a simple music player for the songs already stored on your phone. Choose audio files from your device, group them into playlists, and start listening without any clutter.\n\nCreating a playlist takes only a moment. Name it, add tracks from your files, and open it whenever you want to hear your favorites. If a collection is no longer needed, you can delete it from the playlist screen. A new playlist with no tracks shows a clear message, so you always know where your songs will appear.\n\nThe built-in tuning screen lets you adjust the sound to suit your taste. Audio playback is handled natively for smooth listening, and notifications keep you in touch with what is playing.\n\nThe interface uses soft gradients, blur and glass effects, and gentle haptic feedback for a polished feel. Quick actions on your home screen help you get back to your music faster.\n\nYour playlists are stored locally on the device, so they are ready each time you return. Pebble suits anyone who keeps a personal collection of MP3 and other audio files and wants an easy way to organize it.\n\nInstall Pebble and enjoy a calm, focused way to play your own songs."
+      }
+    }
+  }
+}

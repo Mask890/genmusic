@@ -25,7 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PlayerLibrary } from "@/components/PlayerLibrary";
 import { PlayerEqualizer } from "@/components/PlayerEqualizer";
-import { DEFAULT_SETTINGS, EQ_BANDS, deviceMusic, isSharedOrRecordedAudio, eqHeadroom, playAfterSong, playlistQueue, tuningPlayback, type PlayerSettings } from "@/lib/player-settings";
+import { DEFAULT_SETTINGS, EQ_BANDS, deviceMusic, savedMusic, isSharedOrRecordedAudio, eqHeadroom, playAfterSong, playlistQueue, tuningPlayback, type PlayerSettings } from "@/lib/player-settings";
 import { createPitchNode, loadPitchShifter } from "@/lib/pitch-shift";
 
 type RepeatMode = "off" | "all" | "one";
@@ -182,7 +182,8 @@ export function Player() {
     // Ask browser to keep this origin's storage durable (no eviction).
     requestPersistentStorage().catch(() => {});
     getAllTracks()
-      .then((stored) => {
+      .then((saved) => {
+        const stored = savedMusic(saved);
         if (cancelled || !stored.length) return;
         const restored: Track[] = stored.map((s) => ({
           id: s.id,

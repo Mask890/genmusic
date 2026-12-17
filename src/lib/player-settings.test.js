@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createPitchShifter } from './pitch-shift';
-import { playlistQueue, setPlaylistTrack, movePlaylistTrack, eqHeadroom, EQ_PRESETS, EQ_BANDS, normalizeEqGains, TUNINGS, tuningPlayback, deviceMusic, playAfterSong, isSharedOrRecordedAudio } from './player-settings';
+import { playlistQueue, setPlaylistTrack, movePlaylistTrack, eqHeadroom, EQ_PRESETS, EQ_BANDS, normalizeEqGains, TUNINGS, tuningPlayback, deviceMusic, savedMusic, playAfterSong, isSharedOrRecordedAudio } from './player-settings';
 const playlist = { id: 'road', name: 'Road Trip', trackIds: ['b', 'a'] };
 describe('Named playlists', () => {
   test('playback uses only playlist songs in saved order', () => {
@@ -107,5 +107,12 @@ describe('recordings named by the phone or a chat app', () => {
   test('real songs are kept, even ones that start with similar letters', () => {
     for (const name of ['Audioslave - Like a Stone.mp3', 'Sade - Smooth Operator.mp3', 'Record Player.mp3', '1979.mp3'])
       expect(isSharedOrRecordedAudio(name)).toBe(false);
+  });
+});
+
+describe('Songs saved before the recording filter', () => {
+  test('recordings already in the library are left out, songs stay', () => {
+    const saved = [{ name: 'AUD-20240101-WA0001.mp3', title: 'AUD-20240101-WA0001' }, { name: 'Sade - Smooth Operator.mp3', title: 'Smooth Operator', artist: 'Sade' }, { name: 'talk.mp3', title: 'Interview Recording' }];
+    expect(savedMusic(saved).map(t => t.name)).toEqual(['Sade - Smooth Operator.mp3']);
   });
 });

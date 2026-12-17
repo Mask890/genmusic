@@ -42,6 +42,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MusicScanPlugin.class);
         super.onCreate(savedInstanceState);
+        // Let the next song start by itself: without this Android blocks playback that no tap started, so the list stops after every song.
+        getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
         getWindow().getDecorView().setBackgroundColor(Color.parseColor("#1A1424"));
         View content = findViewById(android.R.id.content);
         ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {

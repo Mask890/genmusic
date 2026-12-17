@@ -128,6 +128,11 @@ export function isSharedOrRecordedAudio(path: string): boolean {
   return folders.some((folder) => NON_MUSIC_FOLDERS.some((name) => folder === name || folder.startsWith(`${name} `))) || hasNonMusicLabel(path.split("/").pop()) || looksLikeRecordingFile(path.split("/").pop());
 }
 
+/** Songs saved by an earlier version: recordings added before the filter existed are left out when the library loads. */
+export function savedMusic<T extends { name: string; title?: string; artist?: string }>(stored: T[]): T[] {
+  return stored.filter((track) => !isSharedOrRecordedAudio(track.name) && !hasNonMusicLabel(track.title) && !hasNonMusicLabel(track.artist));
+}
+
 /** Songs found on the device that may enter the library: no chat-app or recorded audio, and nothing the listener hid. */
 export function deviceMusic<T extends { id: string; path: string; title?: string; artist?: string; album?: string }>(found: T[], hiddenTrackIds: string[]): T[] {
   const hidden = new Set(hiddenTrackIds);

@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Pebble Music Player",
+    "slug": "p0a0c96e703df42c5baf8bbd7dcd8f85b",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "p0a0c96e703df42c5baf8bbd7dcd8f85b",
+    "platforms": ["ios", "android", "web"],
+    "ios": {
+      "supportsTablet": false,
+      "requireFullScreen": true,
+      "bundleIdentifier": "app.pebblemusicplayer.bnfkzk"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "./plugins/lovable-android-min-sdk",
+      "expo-router",
+      "expo-asset",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-image",
+      "expo-font"
+    ],
+    "android": {
+      "package": "app.pebblemusicplayer.bnfkzk"
+    }
+  }
+}

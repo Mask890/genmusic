@@ -1,4 +1,3 @@
-import { useAudioPlayerStatus } from "expo-audio";
 import { Stack, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import type { AndroidSymbol, SFSymbol } from "expo-symbols";
@@ -17,16 +16,17 @@ import {
   cycleRepeat,
   deletePlaylist,
   next,
-  player,
   playTrack,
   previous,
   removeTrack,
+  seekTo,
   setPicking,
   showPlaylist,
   toggleInPlaylist,
   togglePlay,
   toggleShuffle,
   usePebble,
+  usePlayback,
 } from "@/lib/player";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
@@ -48,7 +48,7 @@ function IconButton(props: { sf: SFSymbol; android: AndroidSymbol; label: string
 
 export default function NowPlaying() {
   const s = usePebble();
-  const status = useAudioPlayerStatus(player);
+  const status = usePlayback();
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -193,6 +193,7 @@ export default function NowPlaying() {
       <HeaderActions
         tint={c.foreground}
         actions={[
+          { icon: "slider.vertical.3", android: "equalizer", label: "Equalizer", onPress: () => router.push("/equalizer") },
           { icon: "slider.horizontal.3", android: "tune", label: "Tuning", onPress: () => router.push("/tuning") },
           { icon: "plus", android: "add", label: "Add songs", onPress: add },
         ]}
@@ -239,7 +240,7 @@ export default function NowPlaying() {
           onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
           onPress={(e) => {
             if (barWidth <= 0 || duration === 0) return;
-            void player.seekTo(Math.max(0, Math.min(1, e.nativeEvent.locationX / barWidth)) * duration);
+            seekTo(Math.max(0, Math.min(1, e.nativeEvent.locationX / barWidth)) * duration);
           }}
           className="min-h-[44px] justify-center"
         >

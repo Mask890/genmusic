@@ -16,6 +16,7 @@ import { LovableSimulatorGuard } from "../components/lovable-simulator-guard";
 import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
+import { EqHost } from "../lib/eq";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { navigationThemes, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
@@ -103,10 +104,12 @@ export default function RootLayout() {
                     }}
                   >
                     <Stack.Screen name="index" />
+                    <Stack.Screen name="equalizer" options={sheetOptions("Equalizer")} />
                     <Stack.Screen name="tuning" options={sheetOptions("Tuning")} />
                     <Stack.Screen name="new-playlist" options={sheetOptions("New playlist")} />
                   </Stack>
                 </ExpandHost>
+                <EqHost />
                 <ToastHost />
               </ThemeProvider>
             </LovableSimulatorGuard>

@@ -94,3 +94,25 @@ export function isRecording(fileName: string): boolean {
   const words = ` ${name.replace(/[.][a-z0-9]{2,5}$/, "").replace(/[^a-z0-9]+/g, " ").trim()} `;
   return NON_MUSIC_LABELS.some((label) => words.includes(` ${label} `));
 }
+
+/** The ten equalizer bands and presets, the same as the website and the downloads. */
+export const EQ_BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
+export const EQ_FLAT: readonly number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+export const EQ_PRESETS: { name: string; note: string; gains: readonly number[] }[] = [
+  { name: "Flat", note: "The song exactly as recorded.", gains: EQ_FLAT },
+  { name: "Bass boost", note: "Deeper kick and bass.", gains: [6, 6, 5, 3, 1, 0, 0, 0, 0, 0] },
+  { name: "Rock", note: "Strong lows and bright highs.", gains: [4, 4, 3, 2, -1, -2, 0, 2, 3, 4] },
+  { name: "Pop", note: "Fuller middle, for vocals and hooks.", gains: [-1, -1, 0, 2, 3, 4, 3, 2, 0, -1] },
+  { name: "Vocal", note: "Brings the voice forward.", gains: [-2, -2, -1, 0, 2, 4, 4, 3, 0, -2] },
+];
+
+/** The gains to apply: flat when the equalizer is off or the preset is unknown. */
+export function eqGains(on: boolean, preset: string): readonly number[] {
+  return on ? (EQ_PRESETS.find((p) => p.name === preset)?.gains ?? EQ_FLAT) : EQ_FLAT;
+}
+
+/** How much to turn the song down before boosting, so the loudest boosted band never distorts. */
+export function eqHeadroom(gains: readonly number[]): number {
+  const boost = Math.max(0, ...gains);
+  return Math.pow(10, -boost / 20);
+}

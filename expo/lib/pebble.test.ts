@@ -40,3 +40,25 @@ test("AUD files and recordings are not songs", () => {
   for (const name of ["AUD-20240101-WA0001.mp3", "PTT-20231204-WA0012.opus", "REC_0012.m4a", "Interview Recording.mp3", "memo.amr"]) expect(isRecording(name)).toBe(true);
   for (const name of ["Audioslave - Like a Stone.mp3", "Sade - Smooth Operator.mp3", "Record Player.mp3"]) expect(isRecording(name)).toBe(false);
 });
+
+import { expect as expectEq, test as testEq } from "bun:test";
+import { EQ_BANDS, EQ_FLAT, EQ_PRESETS, eqGains, eqHeadroom } from "./pebble";
+
+testEq("every equalizer preset has one gain per band, within 12 dB", () => {
+  for (const p of EQ_PRESETS) {
+    expectEq(p.gains.length).toBe(EQ_BANDS.length);
+    expectEq(p.gains.every((g) => g >= -12 && g <= 12)).toBe(true);
+  }
+});
+
+testEq("the equalizer is flat when off or when the preset is unknown", () => {
+  expectEq(eqGains(false, "Bass boost")).toEqual(EQ_FLAT);
+  expectEq(eqGains(true, "Nope")).toEqual(EQ_FLAT);
+  expectEq(eqGains(true, "Bass boost")[0]).toBe(6);
+});
+
+testEq("a boosted song is turned down by the size of its biggest boost, and never turned up", () => {
+  expectEq(eqHeadroom(EQ_FLAT)).toBe(1);
+  expectEq(eqHeadroom([-6, -3, 0, 0, 0, 0, 0, 0, 0, 0])).toBe(1);
+  expectEq(eqHeadroom([6, 0, 0, 0, 0, 0, 0, 0, 0, 0])).toBeCloseTo(0.501, 3);
+});
